@@ -12,13 +12,28 @@ export function createTask(req, res) {
   res.status(201).json(task);
 }
 export function updateTask(req, res) {
-  const { status } = req.body ?? {};
-  if (!['todo', 'done'].includes(status)) return res.status(400).json({ error: 'Use status todo or done.' });
+  const body = req.body ?? {};
+  const hasTitle = Object.hasOwn(body, 'title');
+  const hasStatus = Object.hasOwn(body, 'status');
+  if (!hasTitle && !hasStatus) {
+    return res.status(400).json({ error: 'Provide a title or status.' });
+  }
+
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (hasTitle && (!title || title.length > 120)) {
+    return res.status(400).json({ error: 'Title must contain 1 to 120 characters.' });
+  }
+  if (hasStatus && !['todo', 'done'].includes(body.status)) {
+    return res.status(400).json({ error: 'Use status todo or done.' });
+  }
+
   const task = tasks.find(item => item.id === req.params.id);
   if (!task) return res.status(404).json({ error: 'Task not found.' });
-  task.status = status;
+  if (hasTitle) task.title = title;
+  if (hasStatus) task.status = body.status;
   res.json(task);
 }
+
 export function deleteTask(req, res) {
   const index = tasks.findIndex(task => task.id === req.params.id);
   if (index < 0) return res.status(404).json({ error: 'Task not found.' });
