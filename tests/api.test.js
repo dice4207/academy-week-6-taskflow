@@ -48,9 +48,24 @@ async function checkCrud(base) {
   const update = await request(base, '/tasks/' + id, 'PATCH', { status: 'done' });
   assert.equal(update.status, 200);
   assert.equal((await update.json()).status, 'done');
+  const titleOnly = await request(base, '/tasks/' + id, 'PATCH', { title: '  Revised title  ' });
+  assert.equal(titleOnly.status, 200);
+  assert.deepEqual(await titleOnly.json(), { id, title: 'Revised title', status: 'done' });
+
+  const combined = await request(base, '/tasks/' + id, 'PATCH', { title: 'Updated task', status: 'todo' });
+  assert.equal(combined.status, 200);
+  const expected = { id, title: 'Updated task', status: 'todo' };
+  assert.deepEqual(await combined.json(), expected);
+
+  for (const invalid of [{}, { title: ' ', status: 'done' }, { title: 'Do not save', status: 'unknown' }]) {
+    assert.equal((await request(base, '/tasks/' + id, 'PATCH', invalid)).status, 400);
+  }
+  assert.deepEqual((await (await request(base, '/tasks')).json()).find(task => task.id === id), expected);
+
   const removed = await request(base, '/tasks/' + id, 'DELETE');
   assert.equal(removed.status, 204);
   assert.equal(await removed.text(), '');
+  assert.equal((await request(base, '/tasks/' + id, 'PATCH', { status: 'done' })).status, 404);
   assert.equal((await request(base, '/tasks/' + id, 'DELETE')).status, 404);
 }
 
